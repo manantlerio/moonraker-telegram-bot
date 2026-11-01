@@ -48,6 +48,21 @@ def make_timelapse(base_dir: Path, *, cleanup: bool = True) -> Timelapse:
     return Timelapse(config, klippy, camera, scheduler, MagicMock(), MagicMock())
 
 
+@pytest.mark.asyncio
+async def test_upload_timelapse_saves_filename_and_path_to_macro(tmp_path: Path) -> None:
+    tl = make_timelapse(tmp_path)
+    tl._send_finished_lapse = False
+    tl._after_lapse_gcode = "AFTER_LAPSE"
+    video_path = str(tmp_path / "cube_2025-02-24_12-30" / "cube_2025-02-24_12-30.mp4")
+    tl._create_timelapse = AsyncMock(return_value=(b"video", b"thumb", 640, 480, video_path))
+    tl._klippy.save_data_to_macro = AsyncMock()
+    tl._klippy.execute_gcode_script = AsyncMock()
+
+    await tl.upload_timelapse("cube_2025-02-24_12-30", AsyncMock(), "cube")
+
+    tl._klippy.save_data_to_macro.assert_awaited_once_with(5, "cube.mp4", video_path)
+
+
 def _create_test_lapses(test_dir: Path) -> None:
     for lap in LAPSES_NAMES:
         lap_path = test_dir / lap
